@@ -24,7 +24,10 @@ if ($disk === 's3') foreach (['AWS_REGION', 'AWS_S3_BUCKET', 'AWS_ACCESS_KEY_ID'
 if ($disk === 'local') $warnings[] = 'Local uploads need persistent storage and backups';
 if (!envv('SENDGRID_API_KEY', '') || !filter_var(envv('MAIL_FROM_EMAIL', ''), FILTER_VALIDATE_EMAIL)) $errors[] = 'Email delivery requires SENDGRID_API_KEY and a valid MAIL_FROM_EMAIL';
 try {
-    foreach (PASS_FACULTIES as $faculty => $departments) {
+    foreach (rows('SELECT name FROM pass_faculties WHERE is_deleted = 0') as $facultyRow) {
+        $faculty = $facultyRow['name'];
+        $departments = array_column(rows('SELECT name FROM pass_departments WHERE faculty_id = (SELECT id FROM pass_faculties WHERE name = ?) AND is_deleted = 0', [$faculty]), 'name');
+        if (!$departments) $errors[] = "No active departments for $faculty";
         if (!filter_var(scalar("SELECT email FROM pass_approvers WHERE stage = 'DEAN' AND faculty = ? AND department = '' AND is_deleted = 0", [$faculty]), FILTER_VALIDATE_EMAIL)) $errors[] = "Dean address missing for $faculty";
         foreach ($departments as $department) if (!filter_var(scalar("SELECT email FROM pass_approvers WHERE stage = 'HOD' AND faculty = ? AND department = ? AND is_deleted = 0", [$faculty, $department]), FILTER_VALIDATE_EMAIL)) $errors[] = "HOD address missing for $faculty / $department";
     }

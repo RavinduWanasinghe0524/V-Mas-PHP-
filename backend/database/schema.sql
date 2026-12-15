@@ -250,3 +250,26 @@ CREATE TABLE IF NOT EXISTS pass_approver_audits (
   INDEX idx_approver_audit (approver_id, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS pass_faculties (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(100) NOT NULL UNIQUE,
+  is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+  created_by VARCHAR(255) NOT NULL,
+  created_at DATETIME NOT NULL,
+  deleted_by VARCHAR(255) NULL,
+  deleted_at DATETIME NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS pass_departments (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  faculty_id BIGINT UNSIGNED NOT NULL,
+  name VARCHAR(150) NOT NULL,
+  is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+  created_by VARCHAR(255) NOT NULL,
+  created_at DATETIME NOT NULL,
+  deleted_by VARCHAR(255) NULL,
+  deleted_at DATETIME NULL,
+  UNIQUE KEY uq_pass_department (faculty_id, name),
+  INDEX idx_pass_department_faculty (faculty_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+

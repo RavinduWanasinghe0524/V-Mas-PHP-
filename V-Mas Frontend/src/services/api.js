@@ -226,5 +226,16 @@ export const passApproverAPI = {
   history: (id) => api.get(`/vehicle-passes/approvers/${id}/history`),
 }
 
+export const passDirectoryAPI = {
+  faculties: (deleted = false) => api.get('/vehicle-passes/faculty-directory', { params: deleted ? { deleted: 1 } : {} }),
+  addFaculty: (name) => api.post('/vehicle-passes/faculty-directory', { name }),
+  removeFaculty: (id) => api.delete(`/vehicle-passes/faculty-directory/${id}`),
+  restoreFaculty: (id) => api.patch(`/vehicle-passes/faculty-directory/${id}/restore`),
+  departments: (deleted = false) => api.get('/vehicle-passes/department-directory', { params: deleted ? { deleted: 1 } : {} }),
+  addDepartment: (facultyId, name) => api.post('/vehicle-passes/department-directory', { facultyId, name }),
+  removeDepartment: (id) => api.delete(`/vehicle-passes/department-directory/${id}`),
+  restoreDepartment: (id) => api.patch(`/vehicle-passes/department-directory/${id}/restore`),
+}
+
 export default api
 

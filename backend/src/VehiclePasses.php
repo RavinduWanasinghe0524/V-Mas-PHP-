@@ -2,7 +2,60 @@
 declare(strict_types=1);
 require_once __DIR__ . '/PassFaculties.php';
 
-route('GET', '/api/vehicle-passes/faculties', fn() => reply(PASS_FACULTIES));
+function passFacultyMap(): array {
+    $map = [];
+    foreach (rows('SELECT f.name AS faculty, d.name AS department FROM pass_faculties f JOIN pass_departments d ON d.faculty_id = f.id AND d.is_deleted = 0 WHERE f.is_deleted = 0 ORDER BY f.name, d.name') as $row) $map[$row['faculty']][] = $row['department'];
+    return $map;
+}
+route('GET', '/api/vehicle-passes/faculties', fn() => reply(passFacultyMap()));
+route('GET', '/api/vehicle-passes/faculty-directory', function () {
+    requireRole('ADMIN'); $deleted = ($_GET['deleted'] ?? '') === '1' ? 1 : 0;
+    reply(array_map('dto', rows('SELECT * FROM pass_faculties WHERE is_deleted = ? ORDER BY name', [$deleted])));
+});
+route('POST', '/api/vehicle-passes/faculty-directory', function () {
+    $user = requireRole('ADMIN'); $name = trim((string)requireField(body(), 'name'));
+    if (strlen($name) > 100) fail('Faculty name is too long');
+    if (row('SELECT id FROM pass_faculties WHERE name = ?', [$name])) fail('Faculty already exists; restore it if deleted', 409);
+    $id = insertRow('pass_faculties', ['name' => $name, 'created_by' => $user['user_name'], 'created_at' => now()]);
+    reply(dto(byId('pass_faculties', $id)), 'Faculty added', 201);
+});
+route('DELETE', '/api/vehicle-passes/faculty-directory/{id}', function ($p) {
+    $user = requireRole('ADMIN'); $id = (int)$p['id']; $record = byId('pass_faculties', $id);
+    if ((int)$record['is_deleted']) fail('Faculty is already deleted', 409);
+    updateRow('pass_faculties', $id, ['is_deleted' => 1, 'deleted_by' => $user['user_name'], 'deleted_at' => now()]);
+    reply(null, 'Faculty deleted');
+});
+route('PATCH', '/api/vehicle-passes/faculty-directory/{id}/restore', function ($p) {
+    requireRole('ADMIN'); $id = (int)$p['id']; $record = byId('pass_faculties', $id);
+    if (!(int)$record['is_deleted']) fail('Faculty is not deleted', 409);
+    updateRow('pass_faculties', $id, ['is_deleted' => 0, 'deleted_by' => null, 'deleted_at' => null]);
+    reply(dto(byId('pass_faculties', $id)), 'Faculty restored');
+});
+route('GET', '/api/vehicle-passes/department-directory', function () {
+    requireRole('ADMIN'); $deleted = ($_GET['deleted'] ?? '') === '1' ? 1 : 0;
+    reply(array_map('dto', rows('SELECT d.*, f.name AS faculty FROM pass_departments d JOIN pass_faculties f ON f.id = d.faculty_id WHERE d.is_deleted = ? ORDER BY f.name, d.name', [$deleted])));
+});
+route('POST', '/api/vehicle-passes/department-directory', function () {
+    $user = requireRole('ADMIN'); $data = body(); $name = trim((string)requireField($data, 'name')); $facultyId = (int)requireField($data, 'facultyId');
+    if (strlen($name) > 150) fail('Department name is too long');
+    $faculty = byId('pass_faculties', $facultyId); if ((int)$faculty['is_deleted']) fail('Restore faculty first', 409);
+    if (row('SELECT id FROM pass_departments WHERE faculty_id = ? AND name = ?', [$facultyId, $name])) fail('Department already exists; restore it if deleted', 409);
+    $id = insertRow('pass_departments', ['faculty_id' => $facultyId, 'name' => $name, 'created_by' => $user['user_name'], 'created_at' => now()]);
+    reply(dto(byId('pass_departments', $id)), 'Department added', 201);
+});
+route('DELETE', '/api/vehicle-passes/department-directory/{id}', function ($p) {
+    $user = requireRole('ADMIN'); $id = (int)$p['id']; $record = byId('pass_departments', $id);
+    if ((int)$record['is_deleted']) fail('Department is already deleted', 409);
+    updateRow('pass_departments', $id, ['is_deleted' => 1, 'deleted_by' => $user['user_name'], 'deleted_at' => now()]);
+    reply(null, 'Department deleted');
+});
+route('PATCH', '/api/vehicle-passes/department-directory/{id}/restore', function ($p) {
+    requireRole('ADMIN'); $id = (int)$p['id']; $record = byId('pass_departments', $id);
+    if (!(int)$record['is_deleted']) fail('Department is not deleted', 409);
+    $faculty = byId('pass_faculties', (int)$record['faculty_id']); if ((int)$faculty['is_deleted']) fail('Restore faculty first', 409);
+    updateRow('pass_departments', $id, ['is_deleted' => 0, 'deleted_by' => null, 'deleted_at' => null]);
+    reply(dto(byId('pass_departments', $id)), 'Department restored');
+});
 
 function passApproverEmail(string $stage, string $faculty, string $department): string {
     return (string)(scalar('SELECT email FROM pass_approvers WHERE stage = ? AND faculty = ? AND department = ? AND is_deleted = 0', [$stage, $faculty, $stage === 'HOD' ? $department : '']) ?: '');
@@ -138,7 +191,8 @@ function vehiclePassDto(array $row): array {
 function createPassApplication(array $data, ?callable $sender = null): array {
     $faculty = trim((string)($data['faculty'] ?? ''));
     $department = trim((string)($data['dept'] ?? ''));
-    if (!isset(PASS_FACULTIES[$faculty]) || !in_array($department, PASS_FACULTIES[$faculty], true)) fail('Select a valid faculty and department');
+    $faculties = passFacultyMap();
+    if (!isset($faculties[$faculty]) || !in_array($department, $faculties[$faculty], true)) fail('Select a valid faculty and department');
 
     $formType = trim((string)($data['formType'] ?? 'SUSL/GA/TD/03'));
 
