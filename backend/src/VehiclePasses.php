@@ -5,10 +5,59 @@ require_once __DIR__ . '/PassFaculties.php';
 route('GET', '/api/vehicle-passes/faculties', fn() => reply(PASS_FACULTIES));
 
 function passApproverEmail(string $stage, string $faculty, string $department): string {
-    $key = $stage === 'HOD' ? 'PASS_HOD_EMAILS_JSON' : 'PASS_DEAN_EMAILS_JSON';
-    $map = json_decode((string)envv($key, '{}'), true);
-    return is_array($map) ? (string)($map[$stage === 'HOD' ? "$faculty|$department" : $faculty] ?? '') : '';
+    return (string)(scalar('SELECT email FROM pass_approvers WHERE stage = ? AND faculty = ? AND department = ? AND is_deleted = 0', [$stage, $faculty, $stage === 'HOD' ? $department : '']) ?: '');
 }
+
+function approverAudit(int $id, string $action, ?string $old, ?string $new, string $by): void {
+    query('INSERT INTO pass_approver_audits (approver_id, action, old_email, new_email, changed_by, changed_at) VALUES (?, ?, ?, ?, ?, ?)', [$id, $action, $old, $new, $by, now()]);
+}
+route('GET', '/api/vehicle-passes/approvers', function () {
+    requireRole('ADMIN');
+    reply(array_map('dto', rows('SELECT * FROM pass_approvers WHERE is_deleted = ? ORDER BY faculty, stage, department', [($_GET['deleted'] ?? '') === '1' ? 1 : 0])));
+});
+route('POST', '/api/vehicle-passes/approvers', function () {
+    $user = requireRole('ADMIN'); $data = body();
+    $stage = strtoupper(trim((string)requireField($data, 'stage')));
+    $faculty = trim((string)requireField($data, 'faculty'));
+    $department = $stage === 'HOD' ? trim((string)requireField($data, 'department')) : '';
+    $email = trim((string)requireField($data, 'email'));
+    if (!in_array($stage, ['HOD', 'DEAN'], true) || !isset(PASS_FACULTIES[$faculty]) || ($stage === 'HOD' && !in_array($department, PASS_FACULTIES[$faculty], true)) || !filter_var($email, FILTER_VALIDATE_EMAIL)) fail('Invalid approver details');
+    if (row('SELECT id FROM pass_approvers WHERE stage = ? AND faculty = ? AND department = ?', [$stage, $faculty, $department])) fail('This approver already exists; edit or restore it', 409);
+    db()->beginTransaction();
+    try { $id = insertRow('pass_approvers', ['stage' => $stage, 'faculty' => $faculty, 'department' => $department, 'email' => $email, 'created_by' => $user['user_name'], 'created_at' => now()]); approverAudit($id, 'CREATED', null, $email, $user['user_name']); db()->commit(); }
+    catch (Throwable $e) { db()->rollBack(); throw $e; }
+    reply(dto(byId('pass_approvers', $id)), 'Approver added', 201);
+});
+route('PUT', '/api/vehicle-passes/approvers/{id}', function ($p) {
+    $user = requireRole('ADMIN'); $id = (int)$p['id']; $old = byId('pass_approvers', $id);
+    if ((int)$old['is_deleted']) fail('Restore this approver before editing', 409);
+    $email = trim((string)requireField(body(), 'email'));
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) fail('Invalid email address');
+    db()->beginTransaction();
+    try { updateRow('pass_approvers', $id, ['email' => $email, 'updated_by' => $user['user_name'], 'updated_at' => now()]); approverAudit($id, 'UPDATED', $old['email'], $email, $user['user_name']); db()->commit(); }
+    catch (Throwable $e) { db()->rollBack(); throw $e; }
+    reply(dto(byId('pass_approvers', $id)), 'Approver updated');
+});
+route('DELETE', '/api/vehicle-passes/approvers/{id}', function ($p) {
+    $user = requireRole('ADMIN'); $id = (int)$p['id']; $old = byId('pass_approvers', $id);
+    if ((int)$old['is_deleted']) fail('Approver is already deleted', 409);
+    db()->beginTransaction();
+    try { updateRow('pass_approvers', $id, ['is_deleted' => 1, 'deleted_by' => $user['user_name'], 'deleted_at' => now()]); approverAudit($id, 'DELETED', $old['email'], null, $user['user_name']); db()->commit(); }
+    catch (Throwable $e) { db()->rollBack(); throw $e; }
+    reply(null, 'Approver deleted');
+});
+route('PATCH', '/api/vehicle-passes/approvers/{id}/restore', function ($p) {
+    $user = requireRole('ADMIN'); $id = (int)$p['id']; $old = byId('pass_approvers', $id);
+    if (!(int)$old['is_deleted']) fail('Approver is not deleted', 409);
+    db()->beginTransaction();
+    try { updateRow('pass_approvers', $id, ['is_deleted' => 0, 'deleted_by' => null, 'deleted_at' => null]); approverAudit($id, 'RESTORED', null, $old['email'], $user['user_name']); db()->commit(); }
+    catch (Throwable $e) { db()->rollBack(); throw $e; }
+    reply(dto(byId('pass_approvers', $id)), 'Approver restored');
+});
+route('GET', '/api/vehicle-passes/approvers/{id}/history', function ($p) {
+    requireRole('ADMIN'); byId('pass_approvers', (int)$p['id']);
+    reply(array_map('dto', rows('SELECT * FROM pass_approver_audits WHERE approver_id = ? ORDER BY id DESC', [(int)$p['id']])));
+});
 
 function emailPassApprover(array $pass, string $stage, ?callable $sender = null): bool {
     $email = passApproverEmail($stage, $pass['faculty'], $pass['department']);

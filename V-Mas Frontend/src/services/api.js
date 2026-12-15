@@ -217,5 +217,14 @@ export const vehiclePassAPI = {
   delete:       (id)         => api.delete(`/vehicle-passes/${id}`),
 }
 
+export const passApproverAPI = {
+  list: (deleted = false) => api.get('/vehicle-passes/approvers', { params: deleted ? { deleted: 1 } : {} }),
+  add: (data) => api.post('/vehicle-passes/approvers', data),
+  edit: (id, email) => api.put(`/vehicle-passes/approvers/${id}`, { email }),
+  remove: (id) => api.delete(`/vehicle-passes/approvers/${id}`),
+  restore: (id) => api.patch(`/vehicle-passes/approvers/${id}/restore`),
+  history: (id) => api.get(`/vehicle-passes/approvers/${id}/history`),
+}
+
 export default api
 

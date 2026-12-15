@@ -23,18 +23,12 @@ if (!in_array($disk, ['local', 's3'], true)) $errors[] = 'UPLOAD_DISK must be lo
 if ($disk === 's3') foreach (['AWS_REGION', 'AWS_S3_BUCKET', 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY'] as $key) if (!envv($key, '')) $errors[] = "$key is required for S3";
 if ($disk === 'local') $warnings[] = 'Local uploads need persistent storage and backups';
 if (!envv('SENDGRID_API_KEY', '') || !filter_var(envv('MAIL_FROM_EMAIL', ''), FILTER_VALIDATE_EMAIL)) $errors[] = 'Email delivery requires SENDGRID_API_KEY and a valid MAIL_FROM_EMAIL';
-foreach (['PASS_HOD_EMAILS_JSON', 'PASS_DEAN_EMAILS_JSON'] as $key) {
-    $map = json_decode((string)envv($key, '{}'), true);
-    if (!is_array($map) || !$map) $errors[] = "$key needs approver addresses";
-    else {
-        if (count(array_filter($map, fn($email) => !filter_var($email, FILTER_VALIDATE_EMAIL)))) $errors[] = "$key contains an invalid email address";
-        $required = $key === 'PASS_HOD_EMAILS_JSON'
-            ? array_merge(...array_map(fn($faculty, $departments) => array_map(fn($department) => "$faculty|$department", $departments), array_keys(PASS_FACULTIES), PASS_FACULTIES))
-            : array_keys(PASS_FACULTIES);
-        $missing = array_filter($required, fn($address) => !filter_var($map[$address] ?? null, FILTER_VALIDATE_EMAIL));
-        if ($missing) $errors[] = "$key is missing " . count($missing) . ' faculty or department addresses';
+try {
+    foreach (PASS_FACULTIES as $faculty => $departments) {
+        if (!filter_var(scalar("SELECT email FROM pass_approvers WHERE stage = 'DEAN' AND faculty = ? AND department = '' AND is_deleted = 0", [$faculty]), FILTER_VALIDATE_EMAIL)) $errors[] = "Dean address missing for $faculty";
+        foreach ($departments as $department) if (!filter_var(scalar("SELECT email FROM pass_approvers WHERE stage = 'HOD' AND faculty = ? AND department = ? AND is_deleted = 0", [$faculty, $department]), FILTER_VALIDATE_EMAIL)) $errors[] = "HOD address missing for $faculty / $department";
     }
-}
+} catch (Throwable $error) { $errors[] = 'Approver email database is unavailable: ' . $error->getMessage(); }
 foreach ($errors as $message) fwrite(STDERR, "ERROR: $message\n");
 foreach ($warnings as $message) fwrite(STDERR, "WARNING: $message\n");
 if ($errors) exit(1);

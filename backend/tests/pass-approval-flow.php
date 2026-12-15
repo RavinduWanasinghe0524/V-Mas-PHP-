@@ -34,6 +34,8 @@ $sender = function (string $to, string $subject, string $html) use (&$messages):
 
 db()->beginTransaction();
 try {
+    query("INSERT INTO pass_approvers (stage, faculty, department, email, created_by, created_at) VALUES ('HOD', 'Computing', 'Software Engineering', ?, 'test', NOW()) ON DUPLICATE KEY UPDATE email = VALUES(email), is_deleted = 0", [$hodEmail]);
+    query("INSERT INTO pass_approvers (stage, faculty, department, email, created_by, created_at) VALUES ('DEAN', 'Computing', '', ?, 'test', NOW()) ON DUPLICATE KEY UPDATE email = VALUES(email), is_deleted = 0", [$deanEmail]);
     $created = createPassApplication([
         'formType' => 'SUSL/GA/TD/03', 'faculty' => 'Computing',
         'dept' => 'Software Engineering', 'name' => 'Approval Flow Test',

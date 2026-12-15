@@ -123,6 +123,7 @@ api('GET', '/api/trips');
 api('GET', '/api/services');
 api('GET', '/api/fuel/all');
 api('GET', '/api/vehicle-passes');
+api('GET', '/api/vehicle-passes/approvers', null, 403);
 api('POST', '/api/users', ['userName' => 'illegaladmin', 'email' => 'illegaladmin@example.invalid', 'password' => 'AuditOnly#2026', 'role' => 'ADMIN'], 403);
 api('PUT', '/api/users/1', ['role' => 'DRIVER'], 403);
 api('PATCH', '/api/users/1/reject', null, 403);
@@ -154,6 +155,17 @@ api('GET', '/api/vehicle-passes/check/' . $pass['passCode'] . '?phone=0000000000
 api('GET', "/api/vehicle-passes/$pid", null, 404);
 equal(api('PATCH', "/api/vehicle-passes/$pid/restore")['isDeleted'], false, 'Pass restored');
 equal(count(api('GET', '/api/vehicle-passes')), 1, 'Restored pass listed');
+
+$approver = api('POST', '/api/vehicle-passes/approvers', ['stage' => 'HOD', 'faculty' => 'Computing', 'department' => 'Software Engineering', 'email' => 'first@example.invalid'], 201);
+$approverId = (int)$approver['id'];
+equal($approver['email'], 'first@example.invalid', 'Approver address added');
+api('POST', '/api/vehicle-passes/approvers', ['stage' => 'HOD', 'faculty' => 'Computing', 'department' => 'Software Engineering', 'email' => 'duplicate@example.invalid'], 409);
+equal(api('PUT', "/api/vehicle-passes/approvers/$approverId", ['email' => 'second@example.invalid'])['email'], 'second@example.invalid', 'Approver address edited');
+equal(count(api('GET', "/api/vehicle-passes/approvers/$approverId/history")), 2, 'Approver edit history');
+api('DELETE', "/api/vehicle-passes/approvers/$approverId");
+equal(count(api('GET', '/api/vehicle-passes/approvers?deleted=1')), 1, 'Deleted approver retained');
+equal(api('PATCH', "/api/vehicle-passes/approvers/$approverId/restore")['email'], 'second@example.invalid', 'Approver restored');
+equal(count(api('GET', "/api/vehicle-passes/approvers/$approverId/history")), 4, 'Approver deletion and restoration history');
 
 api('DELETE', "/api/vehicles/$vid");
 equal(count(api('GET', '/api/vehicles/deleted')), 1, 'Deleted vehicle list');
