@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import Sidebar from '../components/Sidebar'
 import Topbar from '../components/Topbar'
 import { useAuth } from '../context/AuthContext'
@@ -7,7 +8,7 @@ import { vehiclePassAPI } from '../services/api'
 import {
   Ticket, CheckCircle, XCircle, Clock, Search, Printer,
   RefreshCw, Check, X, Shield, Filter, AlertCircle, Trash2,
-  Car, User, Phone, MapPin, Calendar, FileText
+  Car, User, Phone, MapPin, Calendar, FileText, Mail
 } from 'lucide-react'
 
 const VehiclePassAdminPage = () => {
@@ -210,6 +211,7 @@ const VehiclePassAdminPage = () => {
               </p>
             </div>
 
+            {user?.role === 'ADMIN' && <Link to="/pass-approvers" style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: '0.65rem 1.2rem', borderRadius: 10, background: D.surface, border: `1px solid ${D.border}`, color: D.text, textDecoration: 'none' }}><Mail size={15} /> Approver Emails</Link>}
             {user?.role === 'ADMIN' && <button type="button" onClick={() => setShowDeleted(!showDeleted)} style={{ padding: '0.65rem 1.2rem', borderRadius: 10, background: D.surface, border: `1px solid ${D.border}`, color: D.text, cursor: 'pointer' }}>{showDeleted ? 'Active passes' : 'Deleted passes'}</button>}
             <button
               onClick={fetchPasses}

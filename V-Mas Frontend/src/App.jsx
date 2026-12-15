@@ -27,6 +27,7 @@ const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'))
 const VehiclePassPage   = lazy(() => import('./pages/VehiclePassPage'))
 const VehiclePassApprovalPage = lazy(() => import('./pages/VehiclePassApprovalPage'))
 const VehiclePassAdminPage = lazy(() => import('./pages/VehiclePassAdminPage'))
+const PassApproversPage = lazy(() => import('./pages/PassApproversPage'))
 
 // ── Suspense fallback — matches the app's dark theme ─────────────────────
 const PageLoader = () => (
@@ -167,6 +168,7 @@ function App() {
                 <Route path="/approve-pass"     element={<VehiclePassApprovalPage />} />
                 <Route path="/vehicle-pass"     element={<VehiclePassPage />} />
                 <Route path="/vehicle-passes"   element={<PrivateRoute><VehiclePassAdminPage /></PrivateRoute>} />
+                <Route path="/pass-approvers"    element={<PrivateRoute><PassApproversPage /></PrivateRoute>} />
                 <Route path="/dashboard"        element={<PrivateRoute><DashboardPage /></PrivateRoute>} />
                 <Route path="/users"            element={<PrivateRoute><UsersPage /></PrivateRoute>} />
                 <Route path="/profile"          element={<PrivateRoute><ProfilePage /></PrivateRoute>} />

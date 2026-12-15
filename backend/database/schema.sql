@@ -223,3 +223,53 @@ CREATE TABLE IF NOT EXISTS vehicle_passes (
   INDEX idx_pass_status (status, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS pass_approvers (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  stage VARCHAR(8) NOT NULL,
+  faculty VARCHAR(100) NOT NULL,
+  department VARCHAR(150) NOT NULL DEFAULT '',
+  email VARCHAR(255) NOT NULL,
+  is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+  created_by VARCHAR(255) NOT NULL,
+  created_at DATETIME NOT NULL,
+  updated_by VARCHAR(255) NULL,
+  updated_at DATETIME NULL,
+  deleted_by VARCHAR(255) NULL,
+  deleted_at DATETIME NULL,
+  UNIQUE KEY uq_pass_approver (stage, faculty, department)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS pass_approver_audits (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  approver_id BIGINT UNSIGNED NOT NULL,
+  action VARCHAR(16) NOT NULL,
+  old_email VARCHAR(255) NULL,
+  new_email VARCHAR(255) NULL,
+  changed_by VARCHAR(255) NOT NULL,
+  changed_at DATETIME NOT NULL,
+  INDEX idx_approver_audit (approver_id, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS pass_faculties (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(100) NOT NULL UNIQUE,
+  is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+  created_by VARCHAR(255) NOT NULL,
+  created_at DATETIME NOT NULL,
+  deleted_by VARCHAR(255) NULL,
+  deleted_at DATETIME NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS pass_departments (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  faculty_id BIGINT UNSIGNED NOT NULL,
+  name VARCHAR(150) NOT NULL,
+  is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+  created_by VARCHAR(255) NOT NULL,
+  created_at DATETIME NOT NULL,
+  deleted_by VARCHAR(255) NULL,
+  deleted_at DATETIME NULL,
+  UNIQUE KEY uq_pass_department (faculty_id, name),
+  INDEX idx_pass_department_faculty (faculty_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+

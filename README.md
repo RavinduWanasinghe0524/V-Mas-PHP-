@@ -15,16 +15,16 @@ V-MAS is a fleet management application for administrators, controllers, and dri
 
 ## Vehicle pass approvals
 
-The eight teaching faculties and their departments are served from `backend/src/PassFaculties.php`. Graduate Studies is excluded because the university lists nine faculties and does not list Graduate Studies departments in the same way. The faculty list follows the [SUSL overview](https://www.sab.ac.lk/overview).
+The migration seeds the eight teaching faculties and their departments from `backend/src/PassFaculties.php`. Admins can add, delete, and restore faculties and departments in **Admin → Approver Emails**. Active departments appear in the public pass dropdown; deleted entries retain who deleted them and when. Graduate Studies is excluded from the initial seed because the university does not list its departments in the same way. The initial list follows the [SUSL overview](https://www.sab.ac.lk/overview).
 
-For an existing database with no `vehicle_passes` table, run `php backend/bin/install-vehicle-pass-table.php`. The installer creates only that missing table and is safe to run again. For an older `vehicle_passes` table, back up the database and apply `backend/database/add-pass-approval-columns.sql` once. After backing up any existing PHP database, run `php backend/bin/migrate-audit-fixes.php` to add session revocation, request limits, and pass recovery columns; it is safe to run again. A fresh database gets the columns from `schema.sql`. Set SendGrid credentials and `FRONTEND_URL` in `backend/.env`, then add approver addresses as JSON maps:
+For an existing database with no `vehicle_passes` table, run `php backend/bin/install-vehicle-pass-table.php`. The installer creates only that missing table and is safe to run again. For an older `vehicle_passes` table, back up the database and apply `backend/database/add-pass-approval-columns.sql` once. After backing up any existing PHP database, run `php backend/bin/migrate-audit-fixes.php` to add session revocation, request limits, pass recovery, the approver directory, and the faculty directory; it is safe to run again. Run the migration after importing `schema.sql` into a fresh database too, to seed its initial faculties and departments. The migration imports any existing HOD and Dean addresses from the JSON maps once, without overwriting later Admin changes. Set SendGrid credentials and `FRONTEND_URL` in `backend/.env`, then manage approver addresses in **Admin → Approver Emails**. The original JSON format is used only for the one-time migration:
 
 ```text
 PASS_HOD_EMAILS_JSON={"Computing|Software Engineering":"head@example.edu"}
 PASS_DEAN_EMAILS_JSON={"Computing":"dean@example.edu"}
 ```
 
-Add the remaining faculty and department addresses using the exact dropdown labels. Applications remain at `PENDING_HOD` until the Head follows the emailed link. Approval immediately moves them to `PENDING_DEAN` and emails the Dean; Dean approval marks them `APPROVED`. Without configured addresses or SendGrid credentials, applications are saved but approval emails are not sent.
+Add the remaining faculty and department addresses in the Admin page. It shows edit history and deleted addresses with a Restore action. Deleting an address stops routing new approval emails to it. Applications remain at `PENDING_HOD` until the Head follows the emailed link. Approval immediately moves them to `PENDING_DEAN` and emails the Dean; Dean approval marks them `APPROVED`. Without configured addresses or SendGrid credentials, applications are saved but approval emails are not sent.
 
 The public status checker requires both the pass reference code and the phone number on the application. It returns status details only.
 
@@ -64,7 +64,7 @@ Before hosting, run `php backend/bin/check-production-config.php` with the produ
 
 For the frontend, set `VITE_API_BASE_URL=https://your-php-api.example.com/api` at build time. The bundled `vercel.json` only handles SPA navigation; it does not point to the old Spring Boot host.
 
-SendGrid, a verified `MAIL_FROM_EMAIL`, and the HOD/Dean email maps are required for the pass approval workflow; without them, applications are saved but approval emails are not sent. Empty SendGrid or Twilio settings also leave password-reset email or trip SMS unavailable. Set `UPLOAD_DISK=s3` with AWS credentials and a bucket for S3 uploads; otherwise local uploads require persistent `backend/storage` across deployments.
+SendGrid, a verified `MAIL_FROM_EMAIL`, and active HOD/Dean addresses in the Admin directory are required for the pass approval workflow; without them, applications are saved but approval emails are not sent. Empty SendGrid or Twilio settings also leave password-reset email or trip SMS unavailable. Set `UPLOAD_DISK=s3` with AWS credentials and a bucket for S3 uploads; otherwise local uploads require persistent `backend/storage` across deployments.
 
 ## Verification
 

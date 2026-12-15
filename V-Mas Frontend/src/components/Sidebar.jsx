@@ -5,13 +5,14 @@ import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
 import {
   LayoutDashboard, Truck, Wrench, Users, Fuel,
-  BarChart2, User, ChevronLeft, LogOut, ClipboardList, Ticket,
+  BarChart2, User, ChevronLeft, LogOut, ClipboardList, Ticket, Mail,
 } from 'lucide-react'
 
 const navItems = {
   ADMIN: [
     { label: 'Dashboard',      icon: <LayoutDashboard size={23} strokeWidth={1.5} />, to: '/dashboard'      },
     { label: 'Vehicle Passes', icon: <Ticket size={23} strokeWidth={1.5} />,          to: '/vehicle-passes'   },
+    { label: 'Approver Emails', icon: <Mail size={23} strokeWidth={1.5} />,            to: '/pass-approvers'   },
     { label: 'Vehicles',       icon: <Truck size={23} strokeWidth={1.5} />,           to: '/vehicles'       },
     { label: 'Users',          icon: <Users size={23} strokeWidth={1.5} />,           to: '/users'          },
     { label: 'Service',        icon: <Wrench size={23} strokeWidth={1.5} />,          to: '/service'        },
