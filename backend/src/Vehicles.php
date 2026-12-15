@@ -2,17 +2,54 @@
 declare(strict_types=1);
 
 const VEHICLE_FIELDS = ['registration_no', 'chassis_no', 'engine_no', 'manufacturer', 'model', 'year', 'current_mileage_km', 'initial_mileage_km', 'status', 'fuel_type', 'vehicle_type', 'fuel_capacity', 'insurance_expiry_date', 'license_expiry_date', 'vehicle_image', 'deactivation_reason'];
+const VEHICLE_ENUMS = ['status' => ['ACTIVE', 'INACTIVE', 'SERVICE', 'AVAILABLE'], 'fuel_type' => ['DIESEL', 'SUPER_DIESEL', 'PETROL', 'SUPER_PETROL']];
+
+function vehicleEnum(string $column, mixed $value, bool $numericStorage = false): string|int|null {
+    if ($value === null) return null;
+    $options = VEHICLE_ENUMS[$column];
+    if (is_numeric($value) && (string)(int)$value === (string)$value) {
+        if (!array_key_exists((int)$value, $options)) fail("Invalid vehicle $column value");
+        return $numericStorage ? (int)$value : $options[(int)$value];
+    }
+    $name = strtoupper(trim((string)$value));
+    $index = array_search($name, $options, true);
+    if ($index === false) fail("Invalid vehicle $column value");
+    return $numericStorage ? $index : $name;
+}
+
+function vehicleStorageValues(array $values): array {
+    static $numericColumns = [];
+    foreach (VEHICLE_ENUMS as $column => $_) {
+        if (!array_key_exists($column, $values) || $values[$column] === null) continue;
+        if (!array_key_exists($column, $numericColumns)) {
+            $type = scalar('SELECT DATA_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?', ['vehicles', $column]);
+            $numericColumns[$column] = in_array(strtolower((string)$type), ['tinyint', 'smallint', 'mediumint', 'int', 'bigint'], true);
+        }
+        $values[$column] = vehicleEnum($column, $values[$column], $numericColumns[$column]);
+    }
+    return $values;
+}
 
 function vehicleDto(array $vehicle): array {
     $driver = null;
     if (!empty($vehicle['driver_id'])) $driver = scalar('SELECT user_name FROM users WHERE id = ?', [$vehicle['driver_id']]);
-    if (!$driver) $driver = scalar("SELECT driver_username FROM trips WHERE vehicle_reg_number = ? AND status = 'STARTED' AND is_deleted = 0 ORDER BY id DESC LIMIT 1", [$vehicle['registration_no']]);
+    if (!$driver) $driver = scalar("SELECT driver_username FROM trips WHERE vehicle_reg_number = ? AND status IN ('ASSIGNED', 'STARTED') AND is_deleted = 0 ORDER BY id DESC LIMIT 1", [$vehicle['registration_no']]);
     unset($vehicle['driver_id'], $vehicle['vehicle_name']);
     $result = dto($vehicle, ['chassis_no' => 'chassisNumber', 'engine_no' => 'engineNumber', 'is_deleted' => 'deleted'], ['is_deleted']);
+    if ($result['status'] !== null) $result['status'] = vehicleEnum('status', $result['status']);
+    if ($result['fuelType'] !== null) $result['fuelType'] = vehicleEnum('fuel_type', $result['fuelType']);
     $result['driverUsername'] = $driver ?: null;
     return $result;
 }
 function vehicleByReg(string $reg): array { return row('SELECT * FROM vehicles WHERE registration_no = ? AND is_deleted = 0', [$reg]) ?? fail('Vehicle not found', 404); }
+function vehicleVisible(array $vehicle, array $user): bool {
+    return $user['role'] !== 'DRIVER' || (int)($vehicle['driver_id'] ?? 0) === (int)$user['id']
+        || (bool)row("SELECT id FROM trips WHERE vehicle_reg_number = ? AND driver_username = ? AND status IN ('ASSIGNED', 'STARTED') AND is_deleted = 0 LIMIT 1", [$vehicle['registration_no'], $user['user_name']]);
+}
+function visibleVehicle(array $vehicle, array $user): array {
+    if (!vehicleVisible($vehicle, $user)) fail('Access denied', 403);
+    return $vehicle;
+}
 
 route('GET', '/api/vehicles/my-vehicle', function () {
     $user = actor();
@@ -22,9 +59,15 @@ route('GET', '/api/vehicles/my-vehicle', function () {
     reply(vehicleDto($vehicle));
 });
 route('GET', '/api/vehicles/deleted', function () { requireRole('ADMIN', 'CONTROLLER'); reply(array_map('vehicleDto', allRows('vehicles', true))); });
-route('GET', '/api/vehicles/registration/{registrationNo}', function ($p) { actor(); reply(vehicleDto(vehicleByReg($p['registrationNo']))); });
-route('GET', '/api/vehicles', function () { actor(); reply(array_map('vehicleDto', allRows('vehicles'))); });
-route('GET', '/api/vehicles/{id}', function ($p) { actor(); reply(vehicleDto(byId('vehicles', (int)$p['id']))); });
+route('GET', '/api/vehicles/registration/{registrationNo}', function ($p) { $user = actor(); reply(vehicleDto(visibleVehicle(vehicleByReg($p['registrationNo']), $user))); });
+route('GET', '/api/vehicles', function () {
+    $user = actor();
+    $vehicles = $user['role'] === 'DRIVER'
+        ? rows("SELECT v.* FROM vehicles v WHERE v.is_deleted = 0 AND (v.driver_id = ? OR EXISTS (SELECT 1 FROM trips t WHERE t.vehicle_reg_number = v.registration_no AND t.driver_username = ? AND t.status IN ('ASSIGNED', 'STARTED') AND t.is_deleted = 0)) ORDER BY v.id DESC", [$user['id'], $user['user_name']])
+        : allRows('vehicles');
+    reply(array_map('vehicleDto', $vehicles));
+});
+route('GET', '/api/vehicles/{id}', function ($p) { $user = actor(); reply(vehicleDto(visibleVehicle(byId('vehicles', (int)$p['id']), $user))); });
 
 route('POST', '/api/vehicles', function () {
     requireRole('ADMIN', 'CONTROLLER'); $data = body();
@@ -35,7 +78,7 @@ route('POST', '/api/vehicles', function () {
     $values['vehicle_name'] = trim(($values['manufacturer'] ?? '') . ' ' . ($values['model'] ?? '')) ?: 'Unknown';
     $values['initial_mileage_km'] ??= $values['current_mileage_km'] ?? 0;
     $values['status'] ??= 'AVAILABLE'; $values['vehicle_type'] ??= 'CAR';
-    $id = insertRow('vehicles', $values);
+    $id = insertRow('vehicles', vehicleStorageValues($values));
     reply(vehicleDto(byId('vehicles', $id)), 'Vehicle created', 201);
 });
 route('PUT', '/api/vehicles/{id}', function ($p) {
@@ -47,7 +90,7 @@ route('PUT', '/api/vehicles/{id}', function ($p) {
         $changes['vehicle_name'] = trim(($changes['manufacturer'] ?? $old['manufacturer'] ?? '') . ' ' . ($changes['model'] ?? $old['model'] ?? '')) ?: 'Unknown';
     }
     $changes['updated_at'] = now(); $changes['updated_by'] = $user['user_name'];
-    updateRow('vehicles', $id, $changes);
+    updateRow('vehicles', $id, vehicleStorageValues($changes));
     reply(vehicleDto(byId('vehicles', $id)), 'Vehicle updated');
 });
 route('DELETE', '/api/vehicles/{id}', function ($p) {
@@ -102,6 +145,6 @@ route('POST', '/api/vehicles/{id}/document/{docType}', function ($p) {
     reply(vehicleDto(byId('vehicles', $id)), 'Document uploaded');
 });
 route('GET', '/api/vehicles/{id}/document/{docType}', function ($p) {
-    actor(); $vehicle = byId('vehicles', (int)$p['id']);
+    $user = actor(); $vehicle = visibleVehicle(byId('vehicles', (int)$p['id']), $user);
     streamUpload((string)$vehicle[vehicleDocumentColumn($p['docType'])]);
 });

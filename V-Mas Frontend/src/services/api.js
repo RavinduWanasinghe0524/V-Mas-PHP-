@@ -120,7 +120,15 @@ export const fuelAPI = {
   getLogsByVehicle:     (reg)            => api.get(`/fuel/vehicle/${reg}`),
 
   // ── Controller / Admin (uses /api/fuel/controller/*) ────────────────────
-  getAllFuelLogs:        ()               => api.get('/fuel/all'),
+  getAllFuelLogs:        async ()          => {
+    const logs = []
+    for (let page = 1; ; page++) {
+      const response = await api.get('/fuel/all', { params: { page } })
+      const batch = response.data?.data || []
+      logs.push(...batch)
+      if (batch.length < 200) return { ...response, data: { ...response.data, data: logs } }
+    }
+  },
   controllerAddLog:     (data)           => api.post('/fuel/controller/add', data),
   controllerSearchById: (id)             => api.get(`/fuel/controller/search/${id}`),
   controllerUpdateLog:  (id, data)       => api.put(`/fuel/controller/${id}`, data),
@@ -202,9 +210,31 @@ export const vehiclePassAPI = {
   apply:        (data)       => api.post('/vehicle-passes/apply', data),
   checkStatus:  (code, phone) => api.get(`/vehicle-passes/check/${encodeURIComponent(code)}`, { params: { phone } }),
   getAll:       (status)     => api.get('/vehicle-passes', { params: status ? { status } : {} }),
+  getDeleted:   ()           => api.get('/vehicle-passes/deleted'),
+  restore:      (id)         => api.patch(`/vehicle-passes/${id}/restore`),
   getById:      (id)         => api.get(`/vehicle-passes/${id}`),
   updateStatus: (id, data)   => api.patch(`/vehicle-passes/${id}/status`, data),
   delete:       (id)         => api.delete(`/vehicle-passes/${id}`),
+}
+
+export const passApproverAPI = {
+  list: (deleted = false) => api.get('/vehicle-passes/approvers', { params: deleted ? { deleted: 1 } : {} }),
+  add: (data) => api.post('/vehicle-passes/approvers', data),
+  edit: (id, email) => api.put(`/vehicle-passes/approvers/${id}`, { email }),
+  remove: (id) => api.delete(`/vehicle-passes/approvers/${id}`),
+  restore: (id) => api.patch(`/vehicle-passes/approvers/${id}/restore`),
+  history: (id) => api.get(`/vehicle-passes/approvers/${id}/history`),
+}
+
+export const passDirectoryAPI = {
+  faculties: (deleted = false) => api.get('/vehicle-passes/faculty-directory', { params: deleted ? { deleted: 1 } : {} }),
+  addFaculty: (name) => api.post('/vehicle-passes/faculty-directory', { name }),
+  removeFaculty: (id) => api.delete(`/vehicle-passes/faculty-directory/${id}`),
+  restoreFaculty: (id) => api.patch(`/vehicle-passes/faculty-directory/${id}/restore`),
+  departments: (deleted = false) => api.get('/vehicle-passes/department-directory', { params: deleted ? { deleted: 1 } : {} }),
+  addDepartment: (facultyId, name) => api.post('/vehicle-passes/department-directory', { facultyId, name }),
+  removeDepartment: (id) => api.delete(`/vehicle-passes/department-directory/${id}`),
+  restoreDepartment: (id) => api.patch(`/vehicle-passes/department-directory/${id}/restore`),
 }
 
 export default api
