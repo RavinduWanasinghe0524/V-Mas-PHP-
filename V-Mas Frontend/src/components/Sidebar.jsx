@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
 import {
   LayoutDashboard, Truck, Wrench, Users, Fuel,
-  BarChart2, User, ChevronLeft, LogOut, ClipboardList, Ticket, Mail,
+  BarChart2, User, LogOut, ClipboardList, Ticket, Mail,
 } from 'lucide-react'
 
 const navItems = {
@@ -51,74 +51,23 @@ const Sidebar = ({ isOpen = false, onClose = () => {} }) => {
   // ── Mobile detection ─────────────────────────────────────────────────────
   const isMobile = isOpen  // On mobile the sidebar is always a drawer (isOpen controlled)
 
-  // ── Collapse state — persisted to localStorage ──────────────────────────
-  const [collapsed, setCollapsed] = useState(() =>
-    localStorage.getItem('sidebar-collapsed') === 'true'
-  )
+  // ── Hover expand/collapse state on desktop ───────────────────────────────
+  const [hovered, setHovered] = useState(false)
   const sidebarRef = useRef(null)
 
-  // On mobile: sidebar drawer should never appear collapsed (always show labels)
-  const effectiveCollapsed = isMobile ? false : collapsed
+  // Collapsed by default on desktop; expands on hover. Mobile drawer is always expanded.
+  const collapsed = isMobile ? false : !hovered
+  const effectiveCollapsed = collapsed
 
-  // Sync --sidebar-w CSS variable whenever collapsed changes
+  // Reserve collapsed rail width on desktop so hovering expands smoothly without shifting page content
   useEffect(() => {
-    document.documentElement.style.setProperty(
-      '--sidebar-w',
-      collapsed ? '76px' : '290px'
-    )
-    localStorage.setItem('sidebar-collapsed', String(collapsed))
-  }, [collapsed])
+    document.documentElement.style.setProperty('--sidebar-w', '76px')
+  }, [])
 
-  // When mobile drawer closes, restore desktop collapsed state variable
-  useEffect(() => {
-    if (!isOpen) {
-      // re-apply desktop sidebar width
-      document.documentElement.style.setProperty(
-        '--sidebar-w',
-        collapsed ? '76px' : '290px'
-      )
-    }
-  }, [isOpen, collapsed])
-
-  // ── Collapse when clicking outside the sidebar ─────────────────────────
-  const justExpanded = useRef(false)
-
-  // ── Expand on Nav Click and close mobile drawer ────────────────────────
+  // ── Close mobile drawer on Nav Click ────────────────────────────────────
   const handleNavClick = () => {
-    if (collapsed) {
-      setCollapsed(false)
-      justExpanded.current = true // block the immediate outside-click trigger
-    }
-    onClose() // close mobile drawer
+    onClose()
   }
-
-  useEffect(() => {
-    const handleOutsideClick = (e) => {
-      // If already collapsed, do nothing
-      if (collapsed) return
-
-      // If we just expanded from clicking a collapsed item, ignore this click event propagation
-      if (justExpanded.current) {
-        justExpanded.current = false
-        return
-      }
-
-      // Don't collapse if clicking the sidebar toggle button
-      if (e.target.closest('.sidebar-toggle-btn')) return
-
-      // Don't collapse if clicking inside the sidebar
-      if (sidebarRef.current && sidebarRef.current.contains(e.target)) return
-
-      // Collapse the sidebar
-      setCollapsed(true)
-    }
-
-    // Use capture phase to intercept click before standard handlers
-    document.addEventListener('click', handleOutsideClick, true)
-    return () => {
-      document.removeEventListener('click', handleOutsideClick, true)
-    }
-  }, [collapsed])
 
   // ── Collapsible nav-group open/close state ──────────────────────────────
   const [expanded, setExpanded] = useState(() => {
@@ -281,21 +230,10 @@ const Sidebar = ({ isOpen = false, onClose = () => {} }) => {
       {/* Mobile backdrop overlay */}
       {isOpen && <div className="sidebar-overlay" onClick={onClose} />}
 
-      {/* ── Collapse toggle button ──────────────────────────────────────────
-           Rendered OUTSIDE <aside> so it isn't clipped by overflow:hidden.
-           Uses position:fixed + left:calc(--sidebar-w - 14px) to always
-           sit precisely at the vertical center of the sidebar's right edge. ── */}
-      <button
-        className={`sidebar-toggle-btn${collapsed ? ' is-collapsed' : ''}`}
-        onClick={() => setCollapsed(c => !c)}
-        aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-        title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-      >
-        <ChevronLeft size={14} strokeWidth={2.5} />
-      </button>
-
       <aside
         ref={sidebarRef}
+        onMouseEnter={() => { if (!isMobile) setHovered(true) }}
+        onMouseLeave={() => { if (!isMobile) setHovered(false) }}
         className={`sidebar${isOpen ? ' sidebar-open' : ''}${effectiveCollapsed ? ' sidebar-collapsed' : ''}`}
       >
 

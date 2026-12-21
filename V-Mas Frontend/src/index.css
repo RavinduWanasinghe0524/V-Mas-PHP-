@@ -51,7 +51,8 @@
   --text-accent: #1d4ed8;
 
   /* â”€ Sidebar â”€ */
-  --sidebar-w: 290px;
+  --sidebar-w: 76px;
+  --sidebar-w-expanded: 290px;
   --sidebar-w-collapsed: 76px;
   --sidebar-bg: #ffffff;
 
@@ -682,7 +683,7 @@ img {
    (The scoped <style> in Sidebar.jsx has been removed; all rules live here)
 â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
 .sidebar {
-  width: var(--sidebar-w);
+  width: var(--sidebar-w-expanded);
   height: 100vh;
   position: fixed;
   left: 0;
@@ -691,17 +692,26 @@ img {
   border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  z-index: 100;
+  z-index: 120;
   overflow: hidden;
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
-  box-shadow: 2px 0 32px rgba(29, 78, 216, 0.1);
-  transition: width 0.5s cubic-bezier(0.34, 1.25, 0.64, 1),
+  box-shadow: 8px 0 36px rgba(15, 23, 42, 0.14);
+  transition: width 0.26s cubic-bezier(0.25, 1, 0.5, 1),
+    box-shadow 0.26s ease,
     background 0.3s ease,
     border-color 0.3s ease;
 }
 
+.sidebar.sidebar-collapsed {
+  box-shadow: 2px 0 24px rgba(29, 78, 216, 0.08);
+}
+
 [data-theme="blue"] .sidebar {
+  box-shadow: 8px 0 44px rgba(0, 0, 0, 0.55), 0 0 28px rgba(59, 130, 246, 0.16), inset -1px 0 0 rgba(59, 130, 246, 0.14);
+}
+
+[data-theme="blue"] .sidebar.sidebar-collapsed {
   box-shadow: 2px 0 40px rgba(59, 130, 246, 0.12), inset -1px 0 0 rgba(59, 130, 246, 0.1);
 }
 
@@ -888,7 +898,8 @@ img {
 /* â”€â”€ Collapsed state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .sidebar-collapsed {
   width: var(--sidebar-w-collapsed) !important;
-  transition: width 0.3s cubic-bezier(0.25, 1, 0.5, 1) !important;
+  transition: width 0.24s cubic-bezier(0.25, 1, 0.5, 1),
+    box-shadow 0.24s ease !important;
 }
 
 /* Fade out text elements rapidly when collapsing */
@@ -905,7 +916,7 @@ img {
 
 /* Sibling main content collapses rapidly and smoothly */
 .sidebar-collapsed~.main-content {
-  transition: margin-left 0.3s cubic-bezier(0.25, 1, 0.5, 1) !important;
+  transition: margin-left 0.24s cubic-bezier(0.25, 1, 0.5, 1) !important;
 }
 
 .sidebar-collapsed .sidebar-brand {
@@ -930,56 +941,6 @@ img {
 .sidebar-collapsed .sidebar-logout-btn {
   justify-content: center;
   padding: 12px;
-}
-
-/* â”€â”€ Collapse toggle button â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
-.sidebar-toggle-btn {
-  position: fixed;
-  top: 50%;
-  left: calc(var(--sidebar-w) - 14px);
-  transform: translateY(-50%);
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  border: 1.5px solid var(--border-strong);
-  background: var(--sidebar-bg);
-  color: var(--text-muted);
-  display: none;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  z-index: 150;
-  box-shadow: 0 2px 8px rgba(29, 78, 216, 0.18), 0 0 0 3px var(--sidebar-bg);
-  transition:
-    left 0.5s cubic-bezier(0.34, 1.25, 0.64, 1),
-    background 0.2s ease,
-    color 0.2s ease,
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
-}
-
-@media (min-width: 769px) {
-  .sidebar-toggle-btn {
-    display: flex;
-  }
-}
-
-.sidebar-toggle-btn:hover {
-  background: var(--primary);
-  color: #fff;
-  border-color: var(--primary);
-  box-shadow: 0 4px 16px rgba(29, 78, 216, 0.45), 0 0 0 3px var(--sidebar-bg);
-  transform: translateY(-50%) scale(1.12);
-}
-
-.sidebar-toggle-btn svg {
-  flex-shrink: 0;
-  transition: transform 0.5s cubic-bezier(0.34, 1.25, 0.64, 1);
-}
-
-.sidebar-toggle-btn.is-collapsed svg {
-  transform: rotate(180deg);
-  transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1) !important;
 }
 
 /* â”€â”€ Tooltip for collapsed icon-only mode â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
@@ -2700,11 +2661,6 @@ select.form-control option {
     padding-right: 52px;
   }
 
-  /* Hide desktop collapse toggle on mobile */
-  .sidebar-toggle-btn {
-    display: none !important;
-  }
-
   /* ── Force mobile drawer to always show labels (override collapsed) ───── */
   .sidebar.sidebar-open .nav-label-text,
   .sidebar.sidebar-open .nav-section-label,
@@ -3393,11 +3349,6 @@ select.form-control option {
   .sidebar-backdrop.active {
     display: block;
     animation: fadeIn 0.2s ease;
-  }
-
-  /* ── Hide desktop sidebar toggle button on mobile ── */
-  .sidebar-toggle-btn {
-    display: none !important;
   }
 
   /* ── Main content: no sidebar margin ── */
